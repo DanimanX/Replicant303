@@ -388,6 +388,7 @@ namespace Replicant303
         root.setProperty ("currentPattern", getCurrentPattern(), nullptr);
         root.setProperty ("swing", (double) getSwing(), nullptr);
         root.setProperty ("syncMode", (int) getSyncMode(), nullptr);
+        root.setProperty ("playRequested", isTransportArmed(), nullptr);
 
         // Copy the bank under the lock, then build the tree outside it: the
         // audio thread must never wait for ValueTree allocations.
@@ -441,6 +442,15 @@ namespace Replicant303
         setCurrentPattern (usable ? (int) tree.getProperty ("currentPattern", 0) : 0);
         setSwing (usable ? (float) (double) tree.getProperty ("swing", 0.0) : 0.0f);
         setSyncMode ((SyncMode) (usable ? (int) tree.getProperty ("syncMode", 0) : 0));
+
+        // Restore the explicit run/stop state AFTER setSyncMode(), which arms
+        // Host sync by default. Legacy projects without this property keep the
+        // previous default behaviour.
+        if (usable && tree.hasProperty ("playRequested"))
+        {
+            manualPlayWhileHostStopped.store (false, std::memory_order_relaxed);
+            playRequested.store ((bool) tree.getProperty ("playRequested"), std::memory_order_relaxed);
+        }
 
         // A preset load must not inherit the previous pattern's clock phase or
         // a note held by the outgoing bank: ask the audio thread to reset.

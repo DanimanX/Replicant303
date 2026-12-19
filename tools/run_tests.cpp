@@ -171,6 +171,27 @@ namespace
         check (std::abs (b.getSwing() - 0.41f) < 1.0e-4f, "sequencer state restores swing");
         check (b.getSyncMode() == Replicant303::PatternSequencer::SyncMode::Host,
                "sequencer state restores sync mode");
+        check (b.isTransportArmed(), "Host sync mode defaults to armed when saved armed");
+
+        // Issue #1: saving with Host sync and sequencer stopped must stay stopped on reload
+        a.stop();
+        Replicant303::PatternSequencer c;
+        c.prepare (48000.0);
+        c.setHostState (true, 120.0);
+        c.restoreFromValueTree (a.toValueTree());
+        check (! c.isTransportArmed(), "sequencer state preserves stopped state in Host sync");
+        juce::MidiBuffer midi;
+        c.process (6000, midi);
+        check (midi.isEmpty(), "stopped sequencer emits no MIDI notes even when host rolls");
+
+        // Internal sync: both running and stopped states round-trip cleanly
+        a.setSyncMode (Replicant303::PatternSequencer::SyncMode::Internal);
+        a.start();
+        c.restoreFromValueTree (a.toValueTree());
+        check (c.isTransportArmed(), "sequencer state preserves running state in Internal sync");
+        a.stop();
+        c.restoreFromValueTree (a.toValueTree());
+        check (! c.isTransportArmed(), "sequencer state preserves stopped state in Internal sync");
     }
 
     //==========================================================================
